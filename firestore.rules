@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed(){return request.auth != null;}
+  function admin(){return signed() && request.auth.token.admin == true;}
+  function myref(uid){return /databases/$(database)/documents/users/$(uid);}
+  match /users/{uid}{
+   allow create: if signed() && request.auth.uid==uid && request.resource.data.role=="user" && request.resource.data.wallet_balance==0 && request.resource.data.total_earned==0;
+   allow read: if signed() && (request.auth.uid==uid || admin());
+   allow update: if admin() || (signed() && request.auth.uid==uid && request.resource.data.role==resource.data.role && request.resource.data.wallet_balance==resource.data.wallet_balance && request.resource.data.total_earned==resource.data.total_earned);
+   allow delete: if admin();
+  }
+  match /missions/{id}{allow read: if resource.data.status=="active" && resource.data.funding_status=="funded";allow create,update,delete: if admin();}
+  match /submissions/{id}{
+   allow create: if signed() && request.resource.data.user_ref==myref(request.auth.uid) && request.resource.data.status=="pending";
+   allow read: if admin() || (signed() && resource.data.user_ref==myref(request.auth.uid));
+   allow update,delete: if admin();
+  }
+  match /transactions/{id}{allow read: if admin() || (signed() && resource.data.user_ref==myref(request.auth.uid));allow create,update,delete: if admin();}
+  match /withdrawals/{id}{
+   allow create: if signed() && request.resource.data.user_ref==myref(request.auth.uid) && request.resource.data.status=="pending";
+   allow read: if admin() || (signed() && resource.data.user_ref==myref(request.auth.uid));
+   allow update,delete: if admin();
+  }
+ }
+}
